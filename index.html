@@ -162,7 +162,7 @@
       color: var(--text);
       border-radius: 10px;
       height: 40px;
-      padding: 0 12px;
+      padding: 0 14px;
       font-family: inherit;
       font-size: 13px;
       font-weight: 600;
@@ -217,8 +217,8 @@
     }
 
     .key-chip {
-      background: rgba(15, 18, 22, 0.72);
-      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(15, 18, 22, 0.76);
+      border: 1px solid rgba(255, 255, 255, 0.14);
       border-radius: 8px;
       padding: 5px 9px;
       font-size: 11px;
@@ -230,7 +230,7 @@
     }
 
     .kbd {
-      background: rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.15);
       border-radius: 4px;
       padding: 1px 5px;
       font-size: 10px;
@@ -242,8 +242,8 @@
     .overlay {
       position: absolute;
       inset: 0;
-      background: rgba(10, 13, 18, 0.68);
-      backdrop-filter: blur(6px);
+      background: rgba(10, 13, 18, 0.56);
+      backdrop-filter: blur(4px);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -258,7 +258,7 @@
     .card {
       width: 100%;
       max-width: 440px;
-      background: rgba(18, 22, 28, 0.96);
+      background: rgba(18, 22, 28, 0.94);
       border: 1px solid rgba(255, 255, 255, 0.14);
       border-radius: 18px;
       padding: 26px 26px 24px;
@@ -476,7 +476,6 @@
       </div>
 
       <div class="hud-group">
-        <button class="icon-btn" id="btnMute" type="button" title="Toggle Sound (M)">Sound: On</button>
         <button class="icon-btn" id="btnPause" type="button" title="Pause (P)">Pause</button>
       </div>
     </div>
@@ -485,7 +484,7 @@
 
     <div class="key-hints">
       <div class="key-chip"><span class="kbd">W</span><span class="kbd">A</span><span class="kbd">S</span><span class="kbd">D</span> Drive</div>
-      <div class="key-chip"><span class="kbd">SPACE</span> Horn</div>
+      <div class="key-chip"><span class="kbd">SPACE</span> Flash / Nudge</div>
       <div class="key-chip"><span class="kbd">SHIFT</span> Boost</div>
       <div class="key-chip"><span class="kbd">R</span> Restart</div>
     </div>
@@ -493,9 +492,9 @@
     <!-- Start Overlay -->
     <div class="overlay" id="startOverlay">
       <div class="card">
-        <span class="badge">Game A · Prototype v0.1</span>
+        <span class="badge">Game A · Prototype v0.2</span>
         <h1>Beat the Commute</h1>
-        <p>Roll out of the garage, weave through autos, lorries, cars, and stray dogs, and hit the office gate before the timer runs out. You can squeeze onto the dirt shoulder when traffic jams up.</p>
+        <p>Roll out of the garage, weave through autos, bikes, cars, lorries, and street dogs, and hit the tech park office gate before time runs out.</p>
 
         <div class="diff-row" id="diffRow">
           <button class="diff-btn" data-diff="easy" type="button">
@@ -515,7 +514,7 @@
         <div class="controls-grid">
           <div><span class="kbd">W</span><span class="kbd">S</span> Gas / Brake</div>
           <div><span class="kbd">A</span><span class="kbd">D</span> Steer</div>
-          <div><span class="kbd">SPACE</span> Horn (nudge traffic)</div>
+          <div><span class="kbd">SPACE</span> Nudge traffic</div>
           <div><span class="kbd">SHIFT</span> Boost surge</div>
         </div>
 
@@ -581,7 +580,6 @@
       const hudBoostPct = document.getElementById('hudBoostPct');
       const hudBoostBar = document.getElementById('hudBoostBar');
       const calloutEl = document.getElementById('callout');
-      const btnMute = document.getElementById('btnMute');
       const btnPause = document.getElementById('btnPause');
 
       const startOverlay = document.getElementById('startOverlay');
@@ -604,9 +602,9 @@
 
       // Difficulty presets
       const DIFFICULTIES = {
-        easy:   { label: 'Sunday',    time: 75, trafficCount: 44, dogCount: 8,  pickupCount: 16 },
-        normal: { label: 'Weekday',   time: 60, trafficCount: 62, dogCount: 12, pickupCount: 14 },
-        hard:   { label: 'Peak Hour', time: 50, trafficCount: 82, dogCount: 16, pickupCount: 12 }
+        easy:   { label: 'Sunday',    time: 75, trafficCount: 68,  dogCount: 10, pickupCount: 18 },
+        normal: { label: 'Weekday',   time: 60, trafficCount: 95,  dogCount: 14, pickupCount: 16 },
+        hard:   { label: 'Peak Hour', time: 50, trafficCount: 125, dogCount: 18, pickupCount: 14 }
       };
 
       // World constants
@@ -614,11 +612,11 @@
       const ROAD_WIDTH = 2200;
       const TOTAL_SEGMENTS = 1100; // 220,000 units = 2.20 km
       const TRACK_LENGTH = TOTAL_SEGMENTS * SEG_LEN;
-      const DRAW_DISTANCE = 130;
+      const DRAW_DISTANCE = 135;
       const CAMERA_HEIGHT = 1050;
       const FOV = 100;
       const CAMERA_DEPTH = 1 / Math.tan((FOV / 2) * Math.PI / 180);
-      const MAX_SPEED = 11500; // units/s (~88 km/h normal, ~110 km/h boost)
+      const MAX_SPEED = 11500;
 
       // Game state
       let width = 1280;
@@ -630,7 +628,7 @@
       let lastTime = 0;
 
       // Player physics
-      let playerX = -0.35; // Indian left-hand side
+      let playerX = -0.35; // Indian left-hand lane
       let position = 0;
       let speed = 0;
       let steerAngle = 0;
@@ -661,99 +659,6 @@
       let pickups = [];
       let speedBumps = new Set();
 
-      // Web Audio Synthesizer (zero external files)
-      let audioCtx = null;
-      let engineOsc = null;
-      let engineGain = null;
-      let muted = false;
-
-      function initAudio() {
-        if (audioCtx) {
-          if (audioCtx.state === 'suspended') audioCtx.resume();
-          return;
-        }
-        try {
-          const AC = window.AudioContext || window.webkitAudioContext;
-          audioCtx = new AC();
-          engineOsc = audioCtx.createOscillator();
-          engineGain = audioCtx.createGain();
-          const filter = audioCtx.createBiquadFilter();
-          engineOsc.type = 'sawtooth';
-          engineOsc.frequency.value = 58;
-          filter.type = 'lowpass';
-          filter.frequency.value = 260;
-          engineGain.gain.value = 0.0;
-          engineOsc.connect(filter);
-          filter.connect(engineGain);
-          engineGain.connect(audioCtx.destination);
-          engineOsc.start();
-        } catch (e) {
-          audioCtx = null;
-        }
-      }
-
-      function updateEngineSound() {
-        if (!audioCtx || !engineOsc || !engineGain) return;
-        const now = audioCtx.currentTime;
-        if (muted || mode !== 'playing') {
-          engineGain.gain.setTargetAtTime(0, now, 0.06);
-          return;
-        }
-        const ratio = Math.min(1.25, speed / MAX_SPEED);
-        const freq = 52 + ratio * 115 + (boostActiveTimer > 0 ? 35 : 0);
-        const vol = 0.025 + ratio * 0.045;
-        engineOsc.frequency.setTargetAtTime(freq, now, 0.05);
-        engineGain.gain.setTargetAtTime(vol, now, 0.05);
-      }
-
-      function playTone(freq, duration, type, volume, slideTo) {
-        if (muted || !audioCtx) return;
-        try {
-          const now = audioCtx.currentTime;
-          const osc = audioCtx.createOscillator();
-          const gain = audioCtx.createGain();
-          osc.type = type || 'sine';
-          osc.frequency.setValueAtTime(freq, now);
-          if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
-          gain.gain.setValueAtTime(volume || 0.08, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-          osc.connect(gain);
-          gain.connect(audioCtx.destination);
-          osc.start(now);
-          osc.stop(now + duration);
-        } catch (e) {}
-      }
-
-      function playHorn() {
-        if (muted || !audioCtx) return;
-        // Classic Indian scooter dual-peep horn
-        playTone(460, 0.14, 'square', 0.055, 455);
-        playTone(580, 0.14, 'sawtooth', 0.035, 575);
-      }
-
-      function playPickup(isTime) {
-        if (isTime) {
-          playTone(620, 0.09, 'triangle', 0.09, 880);
-          setTimeout(() => playTone(880, 0.14, 'triangle', 0.08, 1170), 70);
-        } else {
-          playTone(420, 0.16, 'sawtooth', 0.07, 860);
-        }
-      }
-
-      function playNearMiss() {
-        playTone(760, 0.09, 'sine', 0.06, 980);
-      }
-
-      function playCrash() {
-        playTone(130, 0.22, 'sawtooth', 0.12, 42);
-      }
-
-      function playWin() {
-        [523, 659, 784, 1046].forEach((f, i) => {
-          setTimeout(() => playTone(f, 0.18, 'triangle', 0.09), i * 90);
-        });
-      }
-
       // LocalStorage best times
       function getBestTime(diff) {
         try {
@@ -780,57 +685,68 @@
         calloutTimer = 1.25;
       }
 
-      // Build track segments (3 distinct Bengaluru-inspired zones + Office Finish)
+      // Build track segments (3 distinct Bengaluru-photo-inspired zones + Office Finish)
       function buildWorld() {
         segments = [];
         speedBumps = new Set();
 
         for (let i = 0; i < TOTAL_SEGMENTS; i++) {
           let zone = 1;
-          if (i < 240) zone = 0;          // Home Garage & Neighborhood Lane
-          else if (i < 740) zone = 1;     // City Main Road
-          else if (i < 1075) zone = 2;    // Tech Park Palm Avenue (from sample photos!)
+          if (i < 250) zone = 0;          // Home Garage & Neighborhood Lane (Photos 1 & 2)
+          else if (i < 650) zone = 1;     // City Main Road (Photos 1 & 2 mix)
+          else if (i < 1075) zone = 2;    // Tech Park Palm Avenue (Photos 3–10)
           else zone = 3;                  // Office Gate Finish
 
           // Gentle natural curves
           let curve = 0;
-          if (i > 45 && i < 140) curve = 1.6;
-          else if (i > 180 && i < 290) curve = -2.1;
-          else if (i > 350 && i < 470) curve = 2.4;
-          else if (i > 540 && i < 650) curve = -1.8;
-          else if (i > 760 && i < 880) curve = 1.4;
-          else if (i > 930 && i < 1020) curve = -1.2;
+          if (i > 45 && i < 140) curve = 1.4;
+          else if (i > 180 && i < 290) curve = -1.9;
+          else if (i > 350 && i < 470) curve = 2.1;
+          else if (i > 540 && i < 650) curve = -1.6;
+          else if (i > 760 && i < 880) curve = 1.3;
+          else if (i > 930 && i < 1020) curve = -1.1;
 
-          // Roadside props
+          // Roadside scenery props (directly based on the 10 reference photos)
           const props = [];
           if (zone === 0) {
-            if (i % 7 === 0) props.push({ side: -1, offset: -1.52, type: 'wall' });
-            if (i % 14 === 0) props.push({ side: -1, offset: -1.85, type: 'pole' });
-            if (i % 11 === 0) props.push({ side: 1, offset: 1.75, type: 'tree' });
-            if (i % 34 === 12) props.push({ side: 1, offset: 1.7, type: 'kiosk' });
+            // Left: embossed precast compound wall + utility poles + overhanging rain trees
+            if (i % 3 === 0) props.push({ side: -1, offset: -1.46, type: 'compoundWall' });
+            if (i % 10 === 2) props.push({ side: -1, offset: -1.58, type: 'pole' });
+            if (i % 7 === 0) props.push({ side: -1, offset: -2.05, type: 'rainTree' });
+            // Right: huge spreading canopy trees, brick-fin commercial buildings, blue kiosk
+            if (i % 9 === 3) props.push({ side: 1, offset: 1.72, type: 'rainTree' });
+            if (i % 14 === 6) props.push({ side: 1, offset: 2.15, type: 'brickBuilding' });
+            if (i % 26 === 11) props.push({ side: 1, offset: 1.56, type: 'blueKiosk' });
           } else if (zone === 1) {
-            if (i % 10 === 0) props.push({ side: -1, offset: -1.78, type: 'tree' });
-            if (i % 16 === 4) props.push({ side: 1, offset: 1.9, type: 'building' });
-            if (i % 20 === 0) props.push({ side: -1, offset: -1.95, type: 'pole' });
-            if (i % 28 === 10) props.push({ side: 1, offset: 1.65, type: 'kiosk' });
+            // City Main Road: mix of compound walls, brick/concrete buildings, utility poles, trees, kiosks
+            if (i % 6 === 0) props.push({ side: -1, offset: -1.62, type: 'rainTree' });
+            if (i % 12 === 4) props.push({ side: -1, offset: -1.52, type: 'pole' });
+            if (i % 15 === 8) props.push({ side: -1, offset: -2.1, type: 'brickBuilding' });
+            if (i % 11 === 2) props.push({ side: 1, offset: 2.05, type: 'brickBuilding' });
+            if (i % 8 === 5) props.push({ side: 1, offset: 1.68, type: 'rainTree' });
+            if (i % 24 === 14) props.push({ side: 1, offset: 1.55, type: 'blueKiosk' });
           } else if (zone === 2) {
-            // Tech Park Palm Avenue: lush green wall on left, palms + modern glass office on right
-            if (i % 4 === 0) props.push({ side: -1, offset: -1.55, type: 'bamboo' });
-            if (i % 9 === 0) props.push({ side: 1, offset: 1.62, type: 'palm' });
-            if (i % 18 === 6) props.push({ side: 1, offset: 2.35, type: 'officeBlock' });
+            // Tech Park Palm Avenue (Photos 3-10):
+            // Left: continuous lush dark-green bamboo/palm foliage wall overhanging sidewalk
+            if (i % 2 === 0) props.push({ side: -1, offset: -1.52, type: 'bambooWall' });
+            // Right: manicured green hedges, rhythmic tall date palms, modern grey & glass office blocks
+            if (i % 3 === 0) props.push({ side: 1, offset: 1.46, type: 'hedge' });
+            if (i % 7 === 0) props.push({ side: 1, offset: 1.66, type: 'palm' });
+            if (i % 11 === 3) props.push({ side: 1, offset: 2.45, type: 'officeBlock' });
           } else {
-            if (i % 6 === 0) props.push({ side: -1, offset: -1.6, type: 'palm' });
-            if (i % 6 === 0) props.push({ side: 1, offset: 1.6, type: 'palm' });
+            if (i % 4 === 0) props.push({ side: -1, offset: -1.55, type: 'palm' });
+            if (i % 4 === 0) props.push({ side: 1, offset: 1.55, type: 'palm' });
           }
 
           if (i === TOTAL_SEGMENTS - 12) {
             props.push({ side: 0, offset: 0, type: 'finishGate' });
           }
 
-          // Occasional zebra crossings / speed bumps
-          if (i === 160 || i === 420 || i === 690 || i === 910) {
+          // Black-and-white zebra crosswalks / raised speed bumps (like Photo 10)
+          if (i === 140 || i === 380 || i === 660 || i === 890 || i === 1030) {
             speedBumps.add(i);
             speedBumps.add(i + 1);
+            speedBumps.add(i + 2);
           }
 
           segments.push({
@@ -838,37 +754,63 @@
             zone,
             curve,
             props,
-            p1: { world: { z: i * SEG_LEN }, screen: {} },
-            p2: { world: { z: (i + 1) * SEG_LEN }, screen: {} }
+            p1: { world: { z: i * SEG_LEN } },
+            p2: { world: { z: (i + 1) * SEG_LEN } }
           });
         }
 
-        // Spawn traffic
+        // Spawn visible, lively Indian traffic right from the start!
         const cfg = DIFFICULTIES[currentDiff];
         traffic = [];
-        const lanes = [-0.66, 0, 0.66];
-        const carColors = ['#e5e7eb', '#cbd5e1', '#1e3a5f', '#991b1b', '#334155'];
+        const lanes = [-0.64, 0, 0.64];
+        const carColors = ['#f1f5f9', '#cbd5e1', '#1e3a5f', '#991b1b', '#334155', '#475569'];
+
+        // Guaranteed immediate vehicles ahead of the garage so traffic is visible on frame 1
+        const starterVehicles = [
+          { seg: 14, type: 'auto',  lane: 0.42,  speed: 3800 },
+          { seg: 22, type: 'bike',  lane: -0.35, speed: 4600 },
+          { seg: 32, type: 'truck', lane: 0.64,  speed: 2900 },
+          { seg: 42, type: 'car',   lane: -0.62, speed: 4400 },
+          { seg: 52, type: 'auto',  lane: 0.0,   speed: 3900 }
+        ];
+        starterVehicles.forEach((sv, idx) => {
+          traffic.push({
+            id: idx,
+            type: sv.type,
+            z: sv.seg * SEG_LEN,
+            x: sv.lane,
+            targetX: sv.lane,
+            speed: sv.speed,
+            width: sv.type === 'truck' ? 0.56 : sv.type === 'car' ? 0.44 : sv.type === 'bike' ? 0.24 : 0.36,
+            color: carColors[idx % carColors.length],
+            swerveTimer: 2.0 + Math.random() * 2.5,
+            nearMissed: false,
+            honked: false
+          });
+        });
 
         for (let i = 0; i < cfg.trafficCount; i++) {
-          const z = (28 + (i / cfg.trafficCount) * (TOTAL_SEGMENTS - 55)) * SEG_LEN + Math.random() * 1400;
+          const z = (58 + (i / cfg.trafficCount) * (TOTAL_SEGMENTS - 85)) * SEG_LEN + (Math.random() - 0.5) * 900;
           const r = Math.random();
           let type = 'car';
-          if (r < 0.42) type = 'auto';
-          else if (r < 0.62) type = 'truck';
+          if (r < 0.34) type = 'auto';
+          else if (r < 0.54) type = 'bike';
+          else if (r < 0.72) type = 'truck';
 
           const lane = lanes[Math.floor(Math.random() * lanes.length)];
-          const baseSpeed = type === 'truck' ? 2800 + Math.random() * 900
-                          : type === 'auto'  ? 3600 + Math.random() * 1400
-                          : 4300 + Math.random() * 1600;
+          const baseSpeed = type === 'truck' ? 2700 + Math.random() * 800
+                          : type === 'auto'  ? 3500 + Math.random() * 1300
+                          : type === 'bike'  ? 4400 + Math.random() * 1500
+                          : 4100 + Math.random() * 1500;
 
           traffic.push({
-            id: i,
+            id: 100 + i,
             type,
             z,
-            x: lane + (Math.random() - 0.5) * 0.12,
+            x: lane + (Math.random() - 0.5) * 0.14,
             targetX: lane,
             speed: baseSpeed,
-            width: type === 'truck' ? 0.52 : type === 'car' ? 0.42 : 0.34,
+            width: type === 'truck' ? 0.56 : type === 'car' ? 0.44 : type === 'bike' ? 0.24 : 0.36,
             color: carColors[Math.floor(Math.random() * carColors.length)],
             swerveTimer: 1.5 + Math.random() * 3.5,
             nearMissed: false,
@@ -878,7 +820,7 @@
 
         // Spawn street dogs
         for (let d = 0; d < cfg.dogCount; d++) {
-          const z = (45 + (d / cfg.dogCount) * (TOTAL_SEGMENTS - 90)) * SEG_LEN + Math.random() * 1200;
+          const z = (38 + (d / cfg.dogCount) * (TOTAL_SEGMENTS - 85)) * SEG_LEN + Math.random() * 1000;
           const startSide = Math.random() < 0.5 ? -0.95 : 0.95;
           traffic.push({
             id: 1000 + d,
@@ -886,7 +828,7 @@
             z,
             x: startSide,
             vx: -Math.sign(startSide) * (0.28 + Math.random() * 0.22),
-            speed: 500,
+            speed: 450,
             width: 0.22,
             nearMissed: false,
             honked: false
@@ -896,7 +838,7 @@
         // Spawn power-ups (Chai Boost & +5s Green Signal)
         pickups = [];
         for (let p = 0; p < cfg.pickupCount; p++) {
-          const z = (38 + (p / cfg.pickupCount) * (TOTAL_SEGMENTS - 75)) * SEG_LEN;
+          const z = (34 + (p / cfg.pickupCount) * (TOTAL_SEGMENTS - 70)) * SEG_LEN;
           const lane = lanes[Math.floor(Math.random() * lanes.length)];
           pickups.push({
             type: p % 3 === 0 ? 'time' : 'chai',
@@ -928,7 +870,6 @@
       }
 
       function startGame() {
-        initAudio();
         resetRun();
         mode = 'playing';
         startOverlay.classList.add('hidden');
@@ -941,7 +882,6 @@
         if (mode === 'playing') {
           mode = 'paused';
           pauseOverlay.classList.remove('hidden');
-          updateEngineSound();
         } else if (mode === 'paused') {
           mode = 'playing';
           pauseOverlay.classList.add('hidden');
@@ -951,16 +891,13 @@
 
       function finishGame(won) {
         mode = won ? 'won' : 'lost';
-        updateEngineSound();
         if (won) {
           saveBestTime(currentDiff, timeLeft);
-          playWin();
           endBadge.textContent = 'Office Gate Reached';
           endBadge.style.color = '#34d399';
           endTitle.textContent = 'Made It On Time!';
           endSubtitle.textContent = 'Parked at the tech park with ' + timeLeft.toFixed(1) + 's to spare.';
         } else {
-          playCrash();
           endBadge.textContent = 'Time Expired';
           endBadge.style.color = '#f87171';
           endTitle.textContent = 'Late for Standup!';
@@ -980,26 +917,24 @@
         if (mode !== 'playing' || hornCooldown > 0) return;
         hornCooldown = 0.65;
         hornFlash = 0.22;
-        playHorn();
 
-        // Nudge nearby autos & startle street dogs ahead
         let nudged = false;
         for (const t of traffic) {
           const dz = t.z - position;
-          if (dz > 300 && dz < 7500 && Math.abs(t.x - playerX) < 0.72) {
+          if (dz > 300 && dz < 8500 && Math.abs(t.x - playerX) < 0.72) {
             if (t.type === 'dog') {
               t.vx = (t.x >= playerX ? 1 : -1) * 0.95;
               t.honked = true;
               nudged = true;
-            } else if (t.type === 'auto' && !t.honked) {
+            } else if ((t.type === 'auto' || t.type === 'bike') && !t.honked) {
               const dir = t.x >= playerX ? 1 : -1;
-              t.targetX = Math.max(-0.82, Math.min(0.82, t.x + dir * 0.42));
+              t.targetX = Math.max(-0.82, Math.min(0.82, t.x + dir * 0.45));
               t.honked = true;
               nudged = true;
             }
           }
         }
-        if (nudged) showCallout('PEEP PEEP! Path cleared', '#60a5fa');
+        if (nudged) showCallout('Path nudged open!', '#60a5fa');
       }
 
       function triggerBoost() {
@@ -1007,7 +942,6 @@
         if (boostEnergy >= 25 && boostActiveTimer <= 0) {
           boostEnergy = Math.max(0, boostEnergy - 30);
           boostActiveTimer = 2.1;
-          playPickup(false);
           showCallout('BOOST SURGE!', '#fbbf24');
         }
       }
@@ -1034,30 +968,25 @@
         if (hitShake > 0) hitShake = Math.max(0, hitShake - dt * 2.8);
         if (invulnTimer > 0) invulnTimer -= dt;
 
-        // Boost handling
         if (keys.boost && boostEnergy >= 25 && boostActiveTimer <= 0) {
           triggerBoost();
         }
         if (boostActiveTimer > 0) {
           boostActiveTimer -= dt;
-        } else {
-          // Gentle passive trickle when moving fast
-          if (speed > MAX_SPEED * 0.65) {
-            boostEnergy = Math.min(100, boostEnergy + dt * 2.4);
-          }
+        } else if (speed > MAX_SPEED * 0.65) {
+          boostEnergy = Math.min(100, boostEnergy + dt * 2.4);
         }
 
         const offRoad = Math.abs(playerX) > 1.02;
         const curSegIdx = Math.min(TOTAL_SEGMENTS - 1, Math.floor(position / SEG_LEN));
         const curSeg = segments[curSegIdx];
 
-        // Acceleration / braking
         const effectiveMax = boostActiveTimer > 0
           ? MAX_SPEED * 1.32
           : (offRoad ? MAX_SPEED * 0.72 : MAX_SPEED);
 
         if (keys.up || boostActiveTimer > 0) {
-          const accel = boostActiveTimer > 0 ? 13500 : 6400;
+          const accel = boostActiveTimer > 0 ? 13500 : 6600;
           speed += accel * dt;
         } else if (keys.down) {
           speed -= 12500 * dt;
@@ -1065,12 +994,10 @@
           speed -= 2800 * dt;
         }
 
-        // Off-road drag
         if (offRoad && speed > effectiveMax) {
           speed -= 7200 * dt;
         }
 
-        // Speed bump rumble
         if (speedBumps.has(curSegIdx) && speed > 5000 && Math.abs(playerX) < 0.95) {
           speed -= 4200 * dt;
           hitShake = Math.max(hitShake, 0.25);
@@ -1078,19 +1005,13 @@
 
         speed = Math.max(0, Math.min(effectiveMax, speed));
 
-        // Steering
         const speedFactor = Math.min(1, speed / (MAX_SPEED * 0.45));
         const steerInput = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
         const steerRate = 2.05 * (0.35 + 0.65 * speedFactor);
         playerX += steerInput * steerRate * dt;
-
-        // Centrifugal pull on curves
         playerX -= (curSeg.curve * 0.095) * (speed / MAX_SPEED) * dt;
-
-        // Smooth visual handlebar tilt
         steerAngle += (steerInput - steerAngle) * Math.min(1, dt * 10);
 
-        // Clamp to shoulder / outer wall
         if (playerX < -1.38) {
           playerX = -1.38;
           speed *= 0.96;
@@ -1099,12 +1020,10 @@
           speed *= 0.96;
         }
 
-        // Advance position
         position += speed * dt;
         const kmh = (speed / MAX_SPEED) * 86;
         if (kmh > topSpeedKmh) topSpeedKmh = kmh;
 
-        // Finish check
         if (position >= TRACK_LENGTH - SEG_LEN * 12) {
           position = TRACK_LENGTH - SEG_LEN * 12;
           updateHUD();
@@ -1118,11 +1037,11 @@
           t.z += t.speed * dt;
           if (t.z > TRACK_LENGTH - 2500) t.z = TRACK_LENGTH - 2500;
 
-          if (t.type === 'auto') {
+          if (t.type === 'auto' || t.type === 'bike') {
             t.swerveTimer -= dt;
             if (t.swerveTimer <= 0 && !t.honked) {
               t.swerveTimer = 2.2 + Math.random() * 3.0;
-              const lanes = [-0.66, 0, 0.66];
+              const lanes = [-0.64, 0, 0.64];
               t.targetX = lanes[Math.floor(Math.random() * lanes.length)];
             }
             t.x += (t.targetX - t.x) * Math.min(1, dt * 2.2);
@@ -1134,34 +1053,31 @@
             }
           }
 
-          // Collision & near-miss detection
           const dz = t.z - position;
-          if (dz > -140 && dz < 320) {
+          if (dz > -140 && dz < 340) {
             const dx = Math.abs(t.x - playerX);
-            const hitDist = (t.width + playerWidth) * 0.55;
+            const hitDist = (t.width + playerWidth) * 0.56;
             if (dx < hitDist) {
               if (invulnTimer <= 0) {
                 if (boostActiveTimer > 0) {
-                  // Boost brushes past safely with a nudge
-                  t.x += (t.x >= playerX ? 0.5 : -0.5);
+                  t.x += (t.x >= playerX ? 0.55 : -0.55);
                   invulnTimer = 0.35;
                 } else {
                   speed = Math.max(1200, speed * 0.28);
                   hitShake = 0.9;
                   invulnTimer = 1.05;
-                  playCrash();
-                  const label = t.type === 'dog' ? 'Whoa! Street dog!'
-                              : t.type === 'auto' ? 'Clipped an Auto!'
+                  const label = t.type === 'dog'   ? 'Whoa! Street dog!'
+                              : t.type === 'auto'  ? 'Clipped an Auto!'
                               : t.type === 'truck' ? 'Blocked by a Lorry!'
+                              : t.type === 'bike'  ? 'Cut off a Scooter!'
                               : 'Traffic Bump!';
                   showCallout(label, '#ef4444');
                 }
               }
-            } else if (!t.nearMissed && dx < hitDist + 0.34 && speed > MAX_SPEED * 0.58) {
+            } else if (!t.nearMissed && dx < hitDist + 0.34 && speed > MAX_SPEED * 0.56) {
               t.nearMissed = true;
               nearMissCount += 1;
               boostEnergy = Math.min(100, boostEnergy + 12);
-              playNearMiss();
               showCallout('Near Miss! +Boost', '#34d399');
             }
           }
@@ -1175,18 +1091,15 @@
             p.collected = true;
             if (p.type === 'time') {
               timeLeft += 5.0;
-              playPickup(true);
               showCallout('Green Signal! +5.0s', '#10b981');
             } else {
               boostEnergy = Math.min(100, boostEnergy + 40);
               boostActiveTimer = Math.max(boostActiveTimer, 1.5);
-              playPickup(false);
               showCallout('Cutting Chai Boost!', '#f59e0b');
             }
           }
         }
 
-        updateEngineSound();
         updateHUD();
       }
 
@@ -1210,13 +1123,13 @@
         hudBoostBar.style.width = Math.round(boostEnergy) + '%';
       }
 
-      // Projection helper
+      // Projection helper (sw is projected half-road width in screen pixels)
       function project(worldX, worldY, worldZ, camX, camY, camZ) {
         const dz = worldZ - camZ;
         if (dz <= 1) return null;
         const scale = CAMERA_DEPTH / dz;
         const sx = (width / 2) + (scale * (worldX - camX) * width / 2);
-        const sy = (height * 0.46) - (scale * (worldY - camY) * height / 2);
+        const sy = (height * 0.45) - (scale * (worldY - camY) * height / 2);
         const sw = scale * ROAD_WIDTH * width / 2;
         return { x: sx, y: sy, w: sw, scale };
       }
@@ -1232,184 +1145,279 @@
         ctx.fill();
       }
 
-      // Draw procedural roadside props
-      function drawProp(prop, sx, sy, scale) {
-        const s = scale * width * 0.95;
-        if (s < 0.002) return;
-
+      // Draw roadside scenery using `rw` (projected half-road width in px) so scale is 100% perspective-accurate!
+      function drawProp(prop, sx, sy, rw) {
+        if (rw < 3) return;
         ctx.save();
-        if (prop.type === 'wall') {
-          const w = s * 0.95;
-          const h = s * 0.55;
-          ctx.fillStyle = '#9ca39b';
-          ctx.fillRect(sx - w * 0.6, sy - h, w, h);
-          ctx.fillStyle = '#7c847c';
-          ctx.fillRect(sx - w * 0.6, sy - h, w, h * 0.14);
+
+        if (prop.type === 'compoundWall') {
+          // Precast concrete compound wall with diamond embossed panels (Photo 2)
+          const w = rw * 0.62;
+          const h = rw * 0.56;
+          ctx.fillStyle = '#a3a094';
+          ctx.fillRect(sx - w * 0.85, sy - h, w, h);
+          ctx.fillStyle = '#878377';
+          ctx.fillRect(sx - w * 0.85, sy - h, w, h * 0.14);
+          // Pillar & embossed diamond
+          ctx.fillStyle = '#757166';
+          ctx.fillRect(sx - w * 0.12, sy - h * 1.04, w * 0.16, h * 1.04);
+          if (w > 18) {
+            ctx.strokeStyle = '#6f6b60';
+            ctx.lineWidth = Math.max(1, rw * 0.012);
+            const cx = sx - w * 0.48;
+            const cy = sy - h * 0.5;
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - h * 0.18);
+            ctx.lineTo(cx + w * 0.22, cy);
+            ctx.lineTo(cx, cy + h * 0.18);
+            ctx.lineTo(cx - w * 0.22, cy);
+            ctx.closePath();
+            ctx.stroke();
+          }
         } else if (prop.type === 'pole') {
-          const w = Math.max(2, s * 0.07);
-          const h = s * 1.95;
-          ctx.fillStyle = '#5b534c';
+          // Indian electricity utility pole with crossbars & insulators (Photo 1)
+          const w = Math.max(2, rw * 0.055);
+          const h = rw * 1.75;
+          ctx.fillStyle = '#574e46';
           ctx.fillRect(sx - w / 2, sy - h, w, h);
-          ctx.fillRect(sx - s * 0.25, sy - h * 0.92, s * 0.5, Math.max(2, s * 0.04));
-        } else if (prop.type === 'tree') {
-          const trunkW = Math.max(2, s * 0.14);
-          const trunkH = s * 0.72;
-          ctx.fillStyle = '#5c4636';
+          // Crossbars
+          ctx.fillStyle = '#3f3832';
+          ctx.fillRect(sx - rw * 0.24, sy - h * 0.94, rw * 0.48, Math.max(1.5, rw * 0.025));
+          ctx.fillRect(sx - rw * 0.20, sy - h * 0.84, rw * 0.40, Math.max(1.5, rw * 0.025));
+          // Streetlight arm extending toward road
+          ctx.strokeStyle = '#52525b';
+          ctx.lineWidth = Math.max(1.5, rw * 0.02);
+          ctx.beginPath();
+          ctx.moveTo(sx, sy - h * 0.72);
+          ctx.lineTo(sx + rw * 0.34, sy - h * 0.79);
+          ctx.stroke();
+        } else if (prop.type === 'rainTree') {
+          // Big Bengaluru rain tree with lush canopy (Photos 1 & 2)
+          const trunkW = Math.max(3, rw * 0.14);
+          const trunkH = rw * 0.95;
+          ctx.fillStyle = '#4e3c2e';
           ctx.fillRect(sx - trunkW / 2, sy - trunkH, trunkW, trunkH);
-          ctx.fillStyle = '#2d4f28';
+          ctx.fillStyle = '#254220';
           ctx.beginPath();
-          ctx.arc(sx, sy - trunkH * 1.25, s * 0.56, 0, Math.PI * 2);
+          ctx.ellipse(sx, sy - trunkH * 1.18, rw * 0.92, rw * 0.52, 0, 0, Math.PI * 2);
           ctx.fill();
-          ctx.fillStyle = '#3c6835';
+          ctx.fillStyle = '#365c2e';
           ctx.beginPath();
-          ctx.arc(sx - s * 0.14, sy - trunkH * 1.38, s * 0.36, 0, Math.PI * 2);
+          ctx.ellipse(sx - rw * 0.16, sy - trunkH * 1.32, rw * 0.64, rw * 0.36, 0, 0, Math.PI * 2);
           ctx.fill();
-        } else if (prop.type === 'bamboo') {
-          // Dense dark lush foliage on left side (Tech Park Avenue)
-          const w = s * 1.1;
-          const h = s * 1.8;
-          ctx.fillStyle = '#1b3518';
-          ctx.fillRect(sx - w * 0.75, sy - h, w, h);
-          ctx.fillStyle = '#284d22';
+        } else if (prop.type === 'brickBuilding') {
+          // Modern terracotta/orange brick-fin & grey concrete building (Photo 2)
+          const w = rw * 1.45;
+          const h = rw * 1.65;
+          const bx = prop.side > 0 ? sx - w * 0.15 : sx - w * 0.85;
+          // Upper grey concrete floors
+          ctx.fillStyle = '#d6d8d4';
+          ctx.fillRect(bx, sy - h, w, h * 0.56);
+          // Dark window openings
+          ctx.fillStyle = '#272c33';
+          for (let col = 0; col < 3; col++) {
+            ctx.fillRect(bx + w * (0.12 + col * 0.28), sy - h * 0.88, w * 0.16, h * 0.22);
+          }
+          // Lower iconic orange-brick geometric facade
+          ctx.fillStyle = '#c25e3c';
+          ctx.fillRect(bx, sy - h * 0.48, w, h * 0.48);
+          ctx.fillStyle = '#9a4326';
+          for (let f = 0; f < 4; f++) {
+            ctx.fillRect(bx + w * (0.08 + f * 0.23), sy - h * 0.48, w * 0.08, h * 0.48);
+          }
+        } else if (prop.type === 'blueKiosk') {
+          // Roadside bright blue tea/shop cabin (Photos 1 & 2)
+          const w = rw * 0.62;
+          const h = rw * 0.52;
+          ctx.fillStyle = '#0284c7';
+          ctx.fillRect(sx - w * 0.3, sy - h, w, h);
+          ctx.fillStyle = '#0369a1';
+          ctx.fillRect(sx - w * 0.34, sy - h * 1.08, w * 1.08, h * 0.14);
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(sx - w * 0.12, sy - h * 0.72, w * 0.44, h * 0.36);
+        } else if (prop.type === 'bambooWall') {
+          // Continuous lush dark-green bamboo & palm foliage on left side (Photos 3–10)
+          const w = rw * 1.25;
+          const h = rw * 1.85;
+          ctx.fillStyle = '#172e14';
+          ctx.fillRect(sx - w * 0.92, sy - h, w, h);
+          ctx.fillStyle = '#23421d';
           ctx.beginPath();
-          ctx.arc(sx - w * 0.1, sy - h * 0.75, s * 0.55, 0, Math.PI * 2);
+          ctx.arc(sx - w * 0.12, sy - h * 0.72, rw * 0.58, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#2f5626';
+          ctx.beginPath();
+          ctx.arc(sx - w * 0.04, sy - h * 0.42, rw * 0.44, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (prop.type === 'hedge') {
+          // Manicured dark-green tech-park hedges on right (Photos 3–10)
+          const w = rw * 0.56;
+          const h = rw * 0.28;
+          ctx.fillStyle = '#284a20';
+          ctx.beginPath();
+          ctx.roundRect(sx - w * 0.1, sy - h, w, h, Math.max(2, rw * 0.06));
+          ctx.fill();
+          ctx.fillStyle = '#3f6e2d';
+          ctx.beginPath();
+          ctx.arc(sx + w * 0.32, sy - h * 0.8, rw * 0.14, 0, Math.PI * 2);
           ctx.fill();
         } else if (prop.type === 'palm') {
-          const trunkW = Math.max(2, s * 0.11);
-          const trunkH = s * 1.75;
-          ctx.fillStyle = '#5b4b3e';
+          // Tall Bengaluru Tech Park date palm (Photos 3–10)
+          const trunkW = Math.max(3, rw * 0.11);
+          const trunkH = rw * 1.75;
+          ctx.fillStyle = '#524338';
           ctx.fillRect(sx - trunkW / 2, sy - trunkH, trunkW, trunkH);
-          ctx.fillStyle = '#3b5c34';
-          for (let a = 0; a < 6; a++) {
-            const ang = (a / 6) * Math.PI * 2;
+          // Palm crown fronds
+          ctx.fillStyle = '#355430';
+          for (let a = 0; a < 7; a++) {
+            const ang = (a / 7) * Math.PI * 2 - 0.3;
             ctx.beginPath();
             ctx.ellipse(
-              sx + Math.cos(ang) * s * 0.34,
-              sy - trunkH + Math.sin(ang) * s * 0.18,
-              s * 0.38, s * 0.11, ang, 0, Math.PI * 2
+              sx + Math.cos(ang) * rw * 0.36,
+              sy - trunkH + Math.sin(ang) * rw * 0.22,
+              rw * 0.44, rw * 0.11, ang, 0, Math.PI * 2
             );
             ctx.fill();
           }
+          ctx.fillStyle = '#476e40';
+          ctx.beginPath();
+          ctx.arc(sx, sy - trunkH, rw * 0.16, 0, Math.PI * 2);
+          ctx.fill();
         } else if (prop.type === 'officeBlock') {
-          // Modern grey & teal glass tech-park building
-          const w = s * 2.1;
-          const h = s * 2.4;
-          ctx.fillStyle = '#475569';
-          ctx.fillRect(sx - w * 0.2, sy - h, w, h);
-          ctx.fillStyle = '#7aa4b8';
+          // Modern grey-frame & teal-glass tech park building (Photos 3–10)
+          const w = rw * 2.2;
+          const h = rw * 2.1;
+          const bx = sx - w * 0.15;
+          ctx.fillStyle = '#4b5563';
+          ctx.fillRect(bx, sy - h, w, h);
+          // Clean architectural concrete bands + teal glass windows
           for (let row = 0; row < 4; row++) {
-            ctx.fillRect(sx - w * 0.14, sy - h + (row + 0.25) * (h * 0.22), w * 0.88, h * 0.13);
+            const ry = sy - h + (row + 0.18) * (h * 0.23);
+            ctx.fillStyle = '#6794a8';
+            ctx.fillRect(bx + w * 0.05, ry, w * 0.9, h * 0.14);
+            // Vertical mullions
+            ctx.fillStyle = '#374151';
+            for (let col = 1; col < 5; col++) {
+              ctx.fillRect(bx + w * (col * 0.2), ry, Math.max(1.5, w * 0.03), h * 0.14);
+            }
           }
-        } else if (prop.type === 'building') {
-          const w = s * 1.5;
-          const h = s * 1.75;
-          ctx.fillStyle = '#b96544';
-          ctx.fillRect(sx - w * 0.2, sy - h, w, h);
-          ctx.fillStyle = '#e2dfd8';
-          ctx.fillRect(sx - w * 0.2, sy - h, w, h * 0.22);
-        } else if (prop.type === 'kiosk') {
-          const w = s * 0.75;
-          const h = s * 0.65;
-          ctx.fillStyle = '#0284c7';
-          ctx.fillRect(sx - w * 0.4, sy - h, w, h);
-          ctx.fillStyle = '#f59e0b';
-          ctx.fillRect(sx - w * 0.44, sy - h * 1.06, w * 1.08, h * 0.14);
         } else if (prop.type === 'finishGate') {
-          const w = s * 2.6;
-          const h = s * 1.55;
+          const w = rw * 2.35;
+          const h = rw * 1.45;
           ctx.fillStyle = '#1e293b';
-          ctx.fillRect(sx - w * 0.5, sy - h, s * 0.14, h);
-          ctx.fillRect(sx + w * 0.5 - s * 0.14, sy - h, s * 0.14, h);
+          ctx.fillRect(sx - w * 0.5, sy - h, rw * 0.14, h);
+          ctx.fillRect(sx + w * 0.5 - rw * 0.14, sy - h, rw * 0.14, h);
           ctx.fillStyle = '#10b981';
-          ctx.fillRect(sx - w * 0.5, sy - h, w, h * 0.28);
-          if (w > 60) {
+          ctx.fillRect(sx - w * 0.5, sy - h, w, h * 0.26);
+          if (w > 70) {
             ctx.fillStyle = '#ffffff';
-            ctx.font = '800 ' + Math.max(10, Math.round(h * 0.16)) + 'px Inter, sans-serif';
+            ctx.font = '800 ' + Math.max(10, Math.round(h * 0.15)) + 'px Inter, sans-serif';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.fillText('OFFICE GATE', sx, sy - h * 0.86);
+            ctx.fillText('OFFICE GATE', sx, sy - h * 0.87);
           }
         }
         ctx.restore();
       }
 
-      // Draw traffic entities
-      function drawTrafficEntity(t, sx, sy, scale) {
-        const s = scale * width * 0.92;
-        if (s < 0.003) return;
-
+      // Draw Indian traffic entities sized relative to `rw` (projected half-road width in px)
+      function drawTrafficEntity(t, sx, sy, rw) {
+        if (rw < 3) return;
         ctx.save();
+
         // Ground shadow
-        ctx.fillStyle = 'rgba(0,0,0,0.28)';
+        ctx.fillStyle = 'rgba(0,0,0,0.32)';
         ctx.beginPath();
-        ctx.ellipse(sx, sy, s * (t.width * 1.05), Math.max(2, s * 0.09), 0, 0, Math.PI * 2);
+        ctx.ellipse(sx, sy, rw * (t.width * 0.98), Math.max(2, rw * 0.08), 0, 0, Math.PI * 2);
         ctx.fill();
 
         if (t.type === 'auto') {
-          // Bengaluru Green & Yellow Auto-Rickshaw
-          const w = s * 0.54;
-          const h = s * 0.66;
-          // Wheels
+          // Bengaluru Green & Yellow Auto-Rickshaw (Photo 3 & 10)
+          const w = rw * 0.44;
+          const h = rw * 0.54;
+          // Rear wheels + black mudflaps
           ctx.fillStyle = '#111827';
-          ctx.fillRect(sx - w * 0.46, sy - h * 0.22, w * 0.14, h * 0.22);
-          ctx.fillRect(sx + w * 0.32, sy - h * 0.22, w * 0.14, h * 0.22);
+          ctx.fillRect(sx - w * 0.48, sy - h * 0.22, w * 0.15, h * 0.22);
+          ctx.fillRect(sx + w * 0.33, sy - h * 0.22, w * 0.15, h * 0.22);
           // Lower green body
           ctx.fillStyle = '#15803d';
           ctx.beginPath();
-          ctx.roundRect(sx - w * 0.48, sy - h * 0.56, w * 0.96, h * 0.42, Math.max(2, s * 0.04));
+          ctx.roundRect(sx - w * 0.47, sy - h * 0.55, w * 0.94, h * 0.42, Math.max(2, rw * 0.03));
           ctx.fill();
-          // Upper yellow canopy
+          // Upper bright yellow canopy
           ctx.fillStyle = '#facc15';
           ctx.beginPath();
-          ctx.roundRect(sx - w * 0.45, sy - h, w * 0.9, h * 0.5, [Math.max(3, s * 0.1), Math.max(3, s * 0.1), 2, 2]);
+          ctx.roundRect(sx - w * 0.44, sy - h, w * 0.88, h * 0.50, [Math.max(3, rw * 0.07), Math.max(3, rw * 0.07), 2, 2]);
           ctx.fill();
           // Rear oval window
           ctx.fillStyle = '#1f2937';
           ctx.beginPath();
-          ctx.roundRect(sx - w * 0.24, sy - h * 0.84, w * 0.48, h * 0.18, Math.max(2, s * 0.06));
+          ctx.roundRect(sx - w * 0.24, sy - h * 0.84, w * 0.48, h * 0.18, Math.max(2, rw * 0.05));
           ctx.fill();
           // Taillights
           ctx.fillStyle = '#ef4444';
-          ctx.fillRect(sx - w * 0.42, sy - h * 0.36, w * 0.12, h * 0.1);
-          ctx.fillRect(sx + w * 0.30, sy - h * 0.36, w * 0.12, h * 0.1);
-          // Yellow license plate
+          ctx.fillRect(sx - w * 0.41, sy - h * 0.38, w * 0.12, h * 0.11);
+          ctx.fillRect(sx + w * 0.29, sy - h * 0.38, w * 0.12, h * 0.11);
+          // Yellow commercial number plate
           ctx.fillStyle = '#fde047';
-          ctx.fillRect(sx - w * 0.14, sy - h * 0.26, w * 0.28, h * 0.09);
+          ctx.fillRect(sx - w * 0.16, sy - h * 0.27, w * 0.32, h * 0.09);
+        } else if (t.type === 'bike') {
+          // Two-wheeler rider with black helmet (Photo 1)
+          const w = rw * 0.24;
+          const h = rw * 0.48;
+          // Rear tire
+          ctx.fillStyle = '#111827';
+          ctx.fillRect(sx - w * 0.16, sy - h * 0.34, w * 0.32, h * 0.34);
+          // Scooter tail & taillight
+          ctx.fillStyle = '#334155';
+          ctx.beginPath();
+          ctx.roundRect(sx - w * 0.38, sy - h * 0.56, w * 0.76, h * 0.28, Math.max(2, rw * 0.03));
+          ctx.fill();
+          ctx.fillStyle = '#ef4444';
+          ctx.fillRect(sx - w * 0.18, sy - h * 0.46, w * 0.36, h * 0.08);
+          // Rider jacket
+          ctx.fillStyle = '#1e3a5f';
+          ctx.beginPath();
+          ctx.roundRect(sx - w * 0.42, sy - h * 0.82, w * 0.84, h * 0.32, Math.max(2, rw * 0.05));
+          ctx.fill();
+          // Helmet
+          ctx.fillStyle = '#18181b';
+          ctx.beginPath();
+          ctx.arc(sx, sy - h * 0.92, w * 0.30, 0, Math.PI * 2);
+          ctx.fill();
         } else if (t.type === 'car') {
-          const w = s * 0.72;
-          const h = s * 0.54;
+          const w = rw * 0.62;
+          const h = rw * 0.46;
           ctx.fillStyle = '#111827';
           ctx.fillRect(sx - w * 0.45, sy - h * 0.22, w * 0.16, h * 0.22);
           ctx.fillRect(sx + w * 0.29, sy - h * 0.22, w * 0.16, h * 0.22);
-          // Body
           ctx.fillStyle = t.color;
           ctx.beginPath();
-          ctx.roundRect(sx - w * 0.48, sy - h * 0.62, w * 0.96, h * 0.46, Math.max(2, s * 0.05));
+          ctx.roundRect(sx - w * 0.48, sy - h * 0.62, w * 0.96, h * 0.46, Math.max(2, rw * 0.04));
           ctx.fill();
-          // Cabin
           ctx.beginPath();
-          ctx.roundRect(sx - w * 0.38, sy - h, w * 0.76, h * 0.44, [Math.max(3, s * 0.09), Math.max(3, s * 0.09), 2, 2]);
+          ctx.roundRect(sx - w * 0.38, sy - h, w * 0.76, h * 0.44, [Math.max(3, rw * 0.07), Math.max(3, rw * 0.07), 2, 2]);
           ctx.fill();
-          // Rear glass
           ctx.fillStyle = '#1e293b';
-          ctx.fillRect(sx - w * 0.3, sy - h * 0.9, w * 0.6, h * 0.24);
-          // Taillights
+          ctx.fillRect(sx - w * 0.30, sy - h * 0.90, w * 0.60, h * 0.24);
           ctx.fillStyle = '#dc2626';
-          ctx.fillRect(sx - w * 0.44, sy - h * 0.5, w * 0.16, h * 0.12);
-          ctx.fillRect(sx + w * 0.28, sy - h * 0.5, w * 0.16, h * 0.12);
+          ctx.fillRect(sx - w * 0.44, sy - h * 0.50, w * 0.17, h * 0.12);
+          ctx.fillRect(sx + w * 0.27, sy - h * 0.50, w * 0.17, h * 0.12);
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillRect(sx - w * 0.12, sy - h * 0.34, w * 0.24, h * 0.08);
         } else if (t.type === 'truck') {
-          const w = s * 0.92;
-          const h = s * 1.15;
-          // Dual tires
+          // Indian Cargo Lorry with tarpaulin top (Photo 1)
+          const w = rw * 0.82;
+          const h = rw * 1.02;
           ctx.fillStyle = '#0f172a';
-          ctx.fillRect(sx - w * 0.46, sy - h * 0.22, w * 0.2, h * 0.22);
-          ctx.fillRect(sx + w * 0.26, sy - h * 0.22, w * 0.2, h * 0.22);
-          // Tarpaulin cargo top
-          ctx.fillStyle = '#3f4238';
+          ctx.fillRect(sx - w * 0.46, sy - h * 0.22, w * 0.20, h * 0.22);
+          ctx.fillRect(sx + w * 0.26, sy - h * 0.22, w * 0.20, h * 0.22);
+          // Dark tarpaulin cargo top
+          ctx.fillStyle = '#3a3d36';
           ctx.beginPath();
-          ctx.roundRect(sx - w * 0.48, sy - h, w * 0.96, h * 0.64, [Math.max(4, s * 0.1), Math.max(4, s * 0.1), 0, 0]);
+          ctx.roundRect(sx - w * 0.48, sy - h, w * 0.96, h * 0.64, [Math.max(4, rw * 0.08), Math.max(4, rw * 0.08), 0, 0]);
           ctx.fill();
-          // Colorful Indian truck tailboard
+          // Painted tailboard
           ctx.fillStyle = '#92400e';
           ctx.fillRect(sx - w * 0.48, sy - h * 0.42, w * 0.96, h * 0.26);
           ctx.fillStyle = '#f59e0b';
@@ -1417,41 +1425,44 @@
           ctx.fillStyle = '#ef4444';
           ctx.fillRect(sx - w * 0.42, sy - h * 0.25, w * 0.14, h * 0.07);
           ctx.fillRect(sx + w * 0.28, sy - h * 0.25, w * 0.14, h * 0.07);
+          if (w > 64) {
+            ctx.fillStyle = '#fef3c7';
+            ctx.font = '800 ' + Math.max(8, Math.round(h * 0.07)) + 'px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('HORN OK', sx, sy - h * 0.26);
+          }
         } else if (t.type === 'dog') {
-          const w = s * 0.36;
-          const h = s * 0.26;
+          const w = rw * 0.32;
+          const h = rw * 0.24;
           const dir = t.vx >= 0 ? 1 : -1;
           ctx.fillStyle = '#b47b47';
-          // Body
           ctx.beginPath();
-          ctx.ellipse(sx, sy - h * 0.55, w * 0.42, h * 0.26, 0, 0, Math.PI * 2);
+          ctx.ellipse(sx, sy - h * 0.56, w * 0.42, h * 0.26, 0, 0, Math.PI * 2);
           ctx.fill();
-          // Legs
-          ctx.fillRect(sx - w * 0.28, sy - h * 0.4, w * 0.1, h * 0.4);
-          ctx.fillRect(sx + w * 0.16, sy - h * 0.4, w * 0.1, h * 0.4);
-          // Head
+          ctx.fillRect(sx - w * 0.28, sy - h * 0.42, w * 0.11, h * 0.42);
+          ctx.fillRect(sx + w * 0.16, sy - h * 0.42, w * 0.11, h * 0.42);
           ctx.beginPath();
-          ctx.arc(sx + dir * w * 0.38, sy - h * 0.78, h * 0.24, 0, Math.PI * 2);
+          ctx.arc(sx + dir * w * 0.38, sy - h * 0.78, h * 0.25, 0, Math.PI * 2);
           ctx.fill();
         }
         ctx.restore();
       }
 
-      // Draw pickups
-      function drawPickup(p, sx, sy, scale, nowSec) {
-        const s = scale * width * 0.85;
-        if (s < 0.004) return;
-        const bob = Math.sin(nowSec * 5 + p.z) * s * 0.06;
-        const r = s * 0.22;
+      // Draw pickups sized relative to `rw`
+      function drawPickup(p, sx, sy, rw, nowSec) {
+        if (rw < 4) return;
+        const bob = Math.sin(nowSec * 5 + p.z) * rw * 0.05;
+        const r = rw * 0.17;
         ctx.save();
-        ctx.fillStyle = p.type === 'time' ? 'rgba(16, 185, 129, 0.26)' : 'rgba(245, 158, 11, 0.28)';
+        ctx.fillStyle = p.type === 'time' ? 'rgba(16, 185, 129, 0.28)' : 'rgba(245, 158, 11, 0.30)';
         ctx.beginPath();
-        ctx.arc(sx, sy - r * 1.4 + bob, r * 1.4, 0, Math.PI * 2);
+        ctx.arc(sx, sy - r * 1.5 + bob, r * 1.45, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.fillStyle = p.type === 'time' ? '#10b981' : '#f59e0b';
         ctx.beginPath();
-        ctx.arc(sx, sy - r * 1.4 + bob, r, 0, Math.PI * 2);
+        ctx.arc(sx, sy - r * 1.5 + bob, r, 0, Math.PI * 2);
         ctx.fill();
 
         if (r > 7) {
@@ -1459,12 +1470,12 @@
           ctx.font = '800 ' + Math.round(r * 0.95) + 'px Inter, sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText(p.type === 'time' ? '+5' : '⚡', sx, sy - r * 1.38 + bob);
+          ctx.fillText(p.type === 'time' ? '+5' : '⚡', sx, sy - r * 1.48 + bob);
         }
         ctx.restore();
       }
 
-      // Draw First-Person Suzuki-style Scooty Cockpit (inspired by sample photos)
+      // First-person Suzuki-style scooty cockpit (directly modeled on the sample photos)
       function drawCockpit(nowSec) {
         const offRoad = Math.abs(playerX) > 1.02;
         const vibY = (offRoad && speed > 500 ? Math.sin(nowSec * 45) * 3.5 : 0)
@@ -1492,13 +1503,11 @@
           ctx.lineTo(side * 255, -255);
           ctx.stroke();
 
-          // Mirror housing
           ctx.fillStyle = '#1f2328';
           ctx.beginPath();
           ctx.arc(side * 278, -264, 48, 0, Math.PI * 2);
           ctx.fill();
 
-          // Mirror glass reflection (sky + trees)
           const grad = ctx.createLinearGradient(side * 278, -305, side * 278, -220);
           grad.addColorStop(0, '#c8d4de');
           grad.addColorStop(0.52, '#8fa399');
@@ -1517,7 +1526,6 @@
         ctx.roundRect(-330, -142, 130, 42, 14);
         ctx.roundRect(200, -142, 130, 42, 14);
         ctx.fill();
-        // Grip ribs
         ctx.strokeStyle = '#2d3138';
         ctx.lineWidth = 3;
         for (let g = 0; g < 6; g++) {
@@ -1581,7 +1589,7 @@
         ctx.closePath();
         ctx.fill();
 
-        // Signature Electric Blue Side Arcs (glows amber during boost!)
+        // Signature Electric Blue Side Arcs (glows amber during boost)
         ctx.strokeStyle = boostActiveTimer > 0 ? '#f59e0b' : '#2563eb';
         ctx.lineWidth = 10;
         ctx.lineCap = 'round';
@@ -1592,7 +1600,7 @@
         ctx.arc(0, -112, 74, Math.PI * 1.62, Math.PI * 1.95);
         ctx.stroke();
 
-        // Speedometer needle (0 to 110 km/h)
+        // Speedometer needle
         const kmh = Math.min(110, (speed / MAX_SPEED) * 86);
         const startAng = Math.PI * 0.88;
         const endAng = Math.PI * 2.12;
@@ -1620,7 +1628,6 @@
         ctx.textBaseline = 'middle';
         ctx.fillText(odo.padStart(6, '0') + ' km', 0, -87);
 
-        // Digital speed readout below cluster
         ctx.fillStyle = '#e2e8f0';
         ctx.font = '800 13px Inter, sans-serif';
         ctx.fillText(Math.round(kmh) + ' km/h', 0, -48);
@@ -1635,25 +1642,25 @@
         const basePct = (position % SEG_LEN) / SEG_LEN;
         const curZone = segments[baseIdx] ? segments[baseIdx].zone : 0;
 
-        // Sky gradient (Bengaluru overcast morning light)
-        const horizonY = height * 0.46;
+        // Sky gradient (Bengaluru overcast morning sky from reference photos)
+        const horizonY = height * 0.45;
         const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
         if (curZone === 2 || curZone === 3) {
-          skyGrad.addColorStop(0, '#cfdbe6');
-          skyGrad.addColorStop(1, '#e8eef2');
+          skyGrad.addColorStop(0, '#c8d6e2');
+          skyGrad.addColorStop(1, '#e6edf2');
         } else {
-          skyGrad.addColorStop(0, '#bcc8d4');
-          skyGrad.addColorStop(1, '#dfe5ea');
+          skyGrad.addColorStop(0, '#b8c5d1');
+          skyGrad.addColorStop(1, '#dde4e9');
         }
         ctx.fillStyle = skyGrad;
         ctx.fillRect(0, 0, width, horizonY + 2);
 
-        // Distant skyline / tree line silhouette
-        ctx.fillStyle = curZone === 2 ? '#2c422a' : '#4a5a52';
+        // Distant tree canopy & tech-park skyline silhouette
+        ctx.fillStyle = curZone === 2 ? '#294026' : '#4a5a50';
         ctx.fillRect(0, horizonY - 26, width, 28);
 
         // Ground fill
-        ctx.fillStyle = curZone === 2 ? '#2d4429' : '#736552';
+        ctx.fillStyle = curZone === 2 ? '#294225' : '#7a6852';
         ctx.fillRect(0, horizonY, width, height - horizonY);
 
         // Project visible segments front-to-back
@@ -1676,33 +1683,43 @@
           projected.push({ seg, p1, p2, idx });
         }
 
-        // Draw road segments back-to-front
+        // Draw road segments, props, pickups & traffic back-to-front
         for (let i = projected.length - 1; i >= 0; i--) {
           const { seg, p1, p2, idx } = projected[i];
           const alt = Math.floor(idx / 3) % 2 === 0;
 
-          // Verge / footpath / grass
+          // Verge / grass / ground
           const grassCol = seg.zone === 2
-            ? (alt ? '#294225' : '#2f4b2a')
+            ? (alt ? '#263e22' : '#2d4928')
             : (alt ? '#7c6b57' : '#85735e');
           ctx.fillStyle = grassCol;
           ctx.fillRect(0, p2.y, width, p1.y - p2.y + 1);
 
-          // Off-track drivable dirt shoulder / footpath strip
+          // Off-track drivable shoulder / concrete sidewalk
           const sh1 = p1.w * 1.42;
           const sh2 = p2.w * 1.42;
           const shoulderCol = seg.zone === 2
-            ? (alt ? '#9aa09a' : '#8f968f')
-            : (alt ? '#9c8365' : '#8f775b');
+            ? (alt ? '#a6aca4' : '#9aa198')
+            : (alt ? '#9e8465' : '#8f775b');
           drawPoly(p1.x - sh1, p1.y, p1.x + sh1, p1.y, p2.x + sh2, p2.y, p2.x - sh2, p2.y, shoulderCol);
 
           // Road asphalt
           const isFinish = idx >= TOTAL_SEGMENTS - 14 && idx <= TOTAL_SEGMENTS - 10;
           const isBump = speedBumps.has(idx);
           const roadCol = isFinish ? '#1e293b'
-                        : isBump   ? '#f8fafc'
                         : (alt ? '#585c62' : '#52565c');
           drawPoly(p1.x - p1.w, p1.y, p1.x + p1.w, p1.y, p2.x + p2.w, p2.y, p2.x - p2.w, p2.y, roadCol);
+
+          // Zebra crossing / speed bump stripes (Photo 10)
+          if (isBump) {
+            for (let s = -4; s <= 4; s += 2) {
+              const bx1a = p1.x + p1.w * (s * 0.2);
+              const bx1b = p1.x + p1.w * ((s + 1) * 0.2);
+              const bx2a = p2.x + p2.w * (s * 0.2);
+              const bx2b = p2.x + p2.w * ((s + 1) * 0.2);
+              drawPoly(bx1a, p1.y, bx1b, p1.y, bx2b, p2.y, bx2a, p2.y, '#e2e8f0');
+            }
+          }
 
           // White edge lines
           const e1 = p1.w * 0.035;
@@ -1721,10 +1738,10 @@
             }
           }
 
-          // Roadside props on this segment
+          // Roadside props on this segment (scaled with p1.w!)
           for (const prop of seg.props) {
             const px = p1.x + p1.w * prop.offset;
-            drawProp(prop, px, p1.y, p1.scale);
+            drawProp(prop, px, p1.y, p1.w);
           }
 
           // Pickups in this segment
@@ -1732,7 +1749,7 @@
             if (pk.collected) continue;
             if (Math.floor(pk.z / SEG_LEN) === idx) {
               const px = p1.x + p1.w * pk.x;
-              drawPickup(pk, px, p1.y, p1.scale, nowSec);
+              drawPickup(pk, px, p1.y, p1.w, nowSec);
             }
           }
 
@@ -1740,7 +1757,7 @@
           for (const t of traffic) {
             if (Math.floor(t.z / SEG_LEN) === idx) {
               const tx = p1.x + p1.w * t.x;
-              drawTrafficEntity(t, tx, p1.y, p1.scale);
+              drawTrafficEntity(t, tx, p1.y, p1.w);
             }
           }
         }
@@ -1800,12 +1817,6 @@
             startGame();
             return;
           }
-          if (code === 'KeyM') {
-            muted = !muted;
-            btnMute.textContent = muted ? 'Sound: Off' : 'Sound: On';
-            updateEngineSound();
-            return;
-          }
           if (code === 'Space' && mode === 'playing') {
             triggerHorn();
             return;
@@ -1845,13 +1856,6 @@
 
       btnPause.addEventListener('click', () => {
         if (mode === 'playing' || mode === 'paused') togglePause();
-      });
-
-      btnMute.addEventListener('click', () => {
-        initAudio();
-        muted = !muted;
-        btnMute.textContent = muted ? 'Sound: Off' : 'Sound: On';
-        updateEngineSound();
       });
 
       window.addEventListener('load', () => {
